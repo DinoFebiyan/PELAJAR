@@ -463,7 +463,7 @@ export default function KriteriaANPPage() {
                 </div>
                 {!anpResult.isConsistent && (
                   <p className="text-sm text-yellow-600 mt-2">
-                    Rasio konsistensi > 10%. Pertimbangkan untuk meninjau kembali perbandingan Anda.
+                      Rasio konsistensi {'>'} 10%. Pertimbangkan untuk meninjau kembali perbandingan Anda.
                   </p>
                 )}
               </CardContent>
