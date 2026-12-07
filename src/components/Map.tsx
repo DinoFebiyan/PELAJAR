@@ -117,7 +117,7 @@ const InformationWindow = ({ area, isAdmin }: { area: ReportArea, isAdmin: boole
         return 0;
     });
 
-    const roadMeta = area.geocodingMetadata;
+    const roadMeta = area.geocodingMetadata as any;
     const roadTypeIndo = roadMeta?.roadType ? ROAD_TYPE_TRANSLATIONS[roadMeta.roadType] || roadMeta.roadType.charAt(0).toUpperCase() + roadMeta.roadType.slice(1) : 'N/A';
 
     return (
@@ -262,9 +262,7 @@ const ChangeView = ({ center, zoom }: { center: L.LatLngExpression, zoom: number
   useEffect(() => {
     map.setView(center, zoom, {
       animate: true,
-      pan: {
-        duration: 1,
-      },
+      duration: 1,
     });
   }, [center, zoom, map]);
   return null;
