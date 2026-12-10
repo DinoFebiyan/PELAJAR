@@ -109,13 +109,13 @@ export async function batchGeocode(
       body: JSON.stringify({ coordinates })
     });
 
-    if (!result.ok || !Array.isArray(result.data?.results)) {
+    const data = result.data;
+    if (!result.ok || !data || !Array.isArray(data.results)) {
       throw new Error(
         `Batch geocoding failed with status ${result.status}: ${result.error || 'Invalid response'}`
       );
     }
 
-    const data = result.data;
     return data.results.map((item: any) => ({
       success: item.success,
       streetName: item.success ? item.data?.streetName : item.fallback?.streetName,

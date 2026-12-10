@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
+import { isFirebaseConfigured } from '@/lib/firebase';
 import { LogIn, Loader2 } from 'lucide-react';
 
 export function LoginForm() {
@@ -17,12 +18,22 @@ export function LoginForm() {
   const router = useRouter();
   const { toast } = useToast();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!isFirebaseConfigured()) {
+      toast({
+        variant: 'destructive',
+        title: 'Firebase belum dikonfigurasi',
+        description:
+          'Isi environment variable NEXT_PUBLIC_FIREBASE_* di .env.local terlebih dahulu.',
+      });
+      return;
+    }
+
     setIsLoading(true);
-    // Use a short timeout to allow loading spinner to show
-    setTimeout(() => {
-      const success = login(username, password);
+    try {
+      const success = await login(username, password);
       if (success) {
         toast({ title: 'Login Successful', description: 'Redirecting to dashboard...' });
         router.push('/dashboard');
@@ -34,7 +45,14 @@ export function LoginForm() {
         });
         setIsLoading(false);
       }
-    }, 500);
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Login Failed',
+        description: 'Could not connect to the authentication service.',
+      });
+      setIsLoading(false);
+    }
   };
 
   return (

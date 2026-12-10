@@ -88,6 +88,14 @@ export interface SawResult extends ReportArea {
   ranking: number;
 }
 
+// Bobot & kriteria SPK yang disimpan terpusat di Firestore (settings/spk)
+export interface SpkSettings {
+  criterias: string[];
+  weights: Record<string, number>;
+  updatedAt?: number;
+  updatedBy?: string;
+}
+
 // Enhanced geocoding result interface
 export interface GeocodingResult {
   streetName: string;

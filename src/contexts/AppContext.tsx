@@ -1,11 +1,24 @@
-
 "use client";
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { User, Report, ReportArea, AreaStatus, Feedback, UserRole, GeocodingMetadata } from '@/lib/types';
 import { useRouter } from 'next/navigation';
 import { getStreetNameFromOverpass } from '@/lib/utils';
-import { initializeDataMigration } from '@/lib/data-migration';
+import { migrateLocalDataToFirestore } from '@/lib/data-migration';
+import { isFirebaseConfigured } from '@/lib/firebase';
+import {
+  subscribeReportAreas,
+  saveReport,
+  updateAreaProgressInFirestore,
+  addFeedbackToFirestore,
+} from '@/lib/firestore/reports';
+import {
+  authenticateUser,
+  createUser,
+  getSessionUser,
+  ensureDefaultUsers,
+  SESSION_STORAGE_KEY,
+} from '@/lib/firestore/users';
 
 // Helper function to calculate area quality score
 const calculateAreaQualityScore = (
@@ -55,11 +68,11 @@ interface AppContextType {
   user: User | null;
   loading: boolean;
   reportAreas: ReportArea[];
-  login: (username: string, pass: string) => boolean;
+  login: (username: string, pass: string) => Promise<boolean>;
   logout: () => void;
-  register: (username: string, email: string, pass: string, role?: UserRole) => { success: boolean; message: string };
+  register: (username: string, email: string, pass: string, role?: UserRole) => Promise<{ success: boolean; message: string }>;
   addReport: (newReportData: Omit<Report, 'id' | 'reportedAt' | 'address' | 'damageLevel' | 'reporterRole' | 'geocodingMetadata'>) => Promise<boolean>;
-  updateAreaProgress: (areaId: string, progress: number) => void;
+  updateAreaProgress: (areaId: string, progress: number) => Promise<void>;
   addFeedback: (areaId: string, feedback: Feedback) => Promise<void>;
   getAreaById: (id: string) => ReportArea | undefined;
   isAreaDetailOpen: boolean;
@@ -70,113 +83,109 @@ const AppContext = React.createContext<AppContextType | undefined>(undefined);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [users, setUsers] = useState<User[]>([]);
   const [reportAreas, setReportAreas] = useState<ReportArea[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAreaDetailOpen, setAreaDetailOpen] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
-    try {
-      // Run data migration first to ensure data integrity
-      initializeDataMigration();
+    let active = true;
+    let unsubscribeAreas: (() => void) | undefined;
 
-      // Initialize users
-      const storedUsers = localStorage.getItem('users');
-      if (storedUsers) {
-        setUsers(JSON.parse(storedUsers));
-      } else {
-        const initialUsers: User[] = [
-            { username: 'admin', email: 'admin@app.com', password: 'admin', role: 'admin' },
-            { username: 'citizen_joe', email: 'joe@email.com', password: 'password', role: 'user' },
-            { username: 'surveyor_mike', email: 'mike@email.com', password: 'password', role: 'surveyor' },
-        ];
-        setUsers(initialUsers);
-        localStorage.setItem('users', JSON.stringify(initialUsers));
-      }
+    const bootstrap = async () => {
+      try {
+        if (isFirebaseConfigured()) {
+          // Pindahkan data lama (jika ada) lalu pastikan akun default tersedia.
+          try {
+            await migrateLocalDataToFirestore();
+          } catch (error) {
+            console.warn('Migrasi data lama gagal:', error);
+          }
 
-      // Check for logged in user
-      const storedUser = localStorage.getItem('user');
-      if (storedUser) {
-        setUser(JSON.parse(storedUser));
-      }
+          try {
+            await ensureDefaultUsers();
+          } catch (error) {
+            console.warn('Gagal menyiapkan akun default:', error);
+          }
 
-      // Load report areas (data should be clean after migration)
-      const storedReportAreas = localStorage.getItem('reportAreas');
-      if (storedReportAreas) {
-        try {
-          const parsedAreas = JSON.parse(storedReportAreas);
-          // Additional validation after migration
-          const validatedAreas = parsedAreas
-            .filter((area: any) => area && area.id && area.streetName)
-            .map((area: any) => ({
-              ...area,
-              // Ensure streetCoords exists and has valid lat/lng
-              streetCoords: area.streetCoords &&
-                           typeof area.streetCoords.lat === 'number' &&
-                           typeof area.streetCoords.lng === 'number'
-                           ? area.streetCoords
-                           : { lat: -8.253, lng: 114.367 }, // Default fallback
-              // Ensure reports array exists and is valid
-              reports: Array.isArray(area.reports)
-                       ? area.reports.filter((report: any) =>
-                           report &&
-                           report.id &&
-                           report.coords &&
-                           typeof report.coords.lat === 'number' &&
-                           typeof report.coords.lng === 'number'
-                         )
-                       : [],
-              // Ensure other required fields exist
-              status: area.status || 'Active',
-              address: area.address || area.streetName || 'Unknown Address',
-              feedback: Array.isArray(area.feedback) ? area.feedback : [],
-              progress: typeof area.progress === 'number' ? area.progress : 0,
-              trafficVolume: area.trafficVolume || 'Low',
-              roadWidth: typeof area.roadWidth === 'number' ? area.roadWidth : 5
-            }));
-          setReportAreas(validatedAreas);
-        } catch (error) {
-          console.error("Failed to parse stored report areas:", error);
-          setReportAreas([]);
+          // Pulihkan sesi login (userId disimpan lokal, profil divalidasi ke Firestore).
+          const storedUserId = localStorage.getItem(SESSION_STORAGE_KEY);
+          if (storedUserId) {
+            try {
+              const sessionUser = await getSessionUser(storedUserId);
+              if (active && sessionUser) {
+                setUser(sessionUser);
+              } else if (active) {
+                localStorage.removeItem(SESSION_STORAGE_KEY);
+              }
+            } catch (error) {
+              console.warn('Gagal memulihkan sesi:', error);
+            }
+          }
+        }
+      } catch (error) {
+        console.error('Failed to initialize app data:', error);
+      } finally {
+        if (active) {
+          setLoading(false);
         }
       }
-    } catch (error) {
-      console.error("Failed to access localStorage:", error);
-    } finally {
-      setLoading(false);
-    }
+
+      if (!active) return;
+
+      // Realtime listener: laporan dari perangkat lain langsung muncul.
+      unsubscribeAreas = subscribeReportAreas(
+        (areas) => {
+          if (active) setReportAreas(areas);
+        },
+        (error) => {
+          console.error('Gagal berlangganan data laporan Firestore:', error);
+        }
+      );
+    };
+
+    void bootstrap();
+
+    return () => {
+      active = false;
+      unsubscribeAreas?.();
+    };
   }, []);
 
-  const login = (username: string, pass: string): boolean => {
-    const foundUser = users.find(u => u.username === username && u.password === pass);
-    if (foundUser) {
-      localStorage.setItem('user', JSON.stringify(foundUser));
-      setUser(foundUser);
+  const login = async (username: string, pass: string): Promise<boolean> => {
+    try {
+      const authUser = await authenticateUser(username, pass);
+      if (!authUser) return false;
+
+      localStorage.setItem(SESSION_STORAGE_KEY, authUser.id);
+      setUser(authUser);
       return true;
+    } catch (error) {
+      console.error('Login gagal:', error);
+      return false;
     }
-    return false;
   };
 
-  const register = (username: string, email: string, pass: string, role: UserRole = 'user'): { success: boolean; message: string } => {
-    if (users.some(u => u.username === username)) {
-      return { success: false, message: 'Username is already taken.' };
+  const register = async (
+    username: string,
+    email: string,
+    pass: string,
+    role: UserRole = 'user'
+  ): Promise<{ success: boolean; message: string }> => {
+    try {
+      return await createUser(username, email, pass, role);
+    } catch (error) {
+      console.error('Registrasi gagal:', error);
+      return {
+        success: false,
+        message:
+          'Registrasi gagal. Periksa koneksi dan konfigurasi Firebase Anda.',
+      };
     }
-    if (users.some(u => u.email === email)) {
-      return { success: false, message: 'An account with this email already exists.' };
-    }
-
-    const newUser: User = { username, email, password: pass, role };
-    const updatedUsers = [...users, newUser];
-    setUsers(updatedUsers);
-    localStorage.setItem('users', JSON.stringify(updatedUsers));
-    
-    return { success: true, message: 'Registration successful.' };
   };
-
 
   const logout = () => {
-    localStorage.removeItem('user');
+    localStorage.removeItem(SESSION_STORAGE_KEY);
     setUser(null);
     router.push('/login');
   };
@@ -199,9 +208,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     let geocodingMetadata: GeocodingMetadata | undefined;
 
     try {
-      console.log('Starting geocoding for coordinates:', newReportData.coords);
       const result = await getStreetNameFromOverpass(newReportData.coords.lat, newReportData.coords.lng);
-      
+
       streetName = result.streetName || 'Unknown Street';
       streetCoords = result.streetCoords &&
                     typeof result.streetCoords.lat === 'number' &&
@@ -210,15 +218,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                     : newReportData.coords; // Fallback to original coords
       geocodingMetadata = result.metadata;
 
-      console.log('Geocoding completed:', {
-        streetName,
-        source: geocodingMetadata?.source,
-        confidence: geocodingMetadata?.confidence
-      });
-
     } catch (error) {
       console.error("Error during geocoding process:", error);
-      
+
       streetName = `Area Dekat ${newReportData.coords.lat.toFixed(3)}, ${newReportData.coords.lng.toFixed(3)}`;
       streetCoords = newReportData.coords;
       geocodingMetadata = {
@@ -233,84 +235,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ...newReportData,
       id: new Date().getTime().toString(),
       reportedAt: new Date().toISOString(),
-      address: streetName, 
+      address: streetName,
       damageLevel: 'Medium',
       reporterRole: user.role,
       geocodingMetadata,
     };
 
-    setReportAreas(prevAreas => {
-      const existingArea = prevAreas.find(area => area.streetName.toLowerCase() === streetName.toLowerCase() && area.status === 'Active');
-
-      let updatedAreas;
-      if (existingArea) {
-        console.log('Adding report to existing area:', existingArea.streetName);
-        
-        updatedAreas = prevAreas.map(area =>
-          area.id === existingArea.id
-            ? {
-                ...area,
-                reports: [...(area.reports || []), newReport],
-              }
-            : area
-        );
-      } else {
-        console.log('Creating new area for:', streetName);
-        
-        const qualityScore = calculateAreaQualityScore(geocodingMetadata, 1);
-
-        const newArea: ReportArea = {
-          id: `area-${new Date().getTime()}`,
-          streetName,
-          streetCoords,
-          reports: [newReport],
-          status: 'Active',
-          address: streetName,
-          trafficVolume: 'Low',
-          roadWidth: 5,
-          feedback: [],
-          progress: 0,
-          geocodingMetadata,
-          qualityScore,
-          roadType: newReport.roadType,
-        };
-        updatedAreas = [...prevAreas, newArea];
-      }
-      
-      localStorage.setItem('reportAreas', JSON.stringify(updatedAreas));
-      return updatedAreas;
-    });
-
-    return true;
-  };
-  
-  const updateAreaProgress = (areaId: string, progress: number) => {
-    setReportAreas(prevAreas => {
-      const updatedAreas = prevAreas.map(area => {
-        if (area.id === areaId) {
-          const newStatus: AreaStatus = progress >= 100 ? 'Repaired' : 'Active';
-          return { ...area, progress: Math.min(100, progress), status: newStatus };
-        }
-        return area;
+    try {
+      await saveReport({
+        streetName,
+        streetCoords,
+        geocodingMetadata,
+        qualityScore: calculateAreaQualityScore(geocodingMetadata, 1),
+        report: newReport,
+        roadType: newReport.roadType,
       });
-      localStorage.setItem('reportAreas', JSON.stringify(updatedAreas));
-      return updatedAreas;
-    });
+      return true;
+    } catch (error) {
+      console.error('Gagal menyimpan laporan ke Firestore:', error);
+      return false;
+    }
   };
-  
-  const addFeedback = async (areaId: string, feedback: Feedback) => {
-    setReportAreas(prevAreas => {
-        const updatedAreas = prevAreas.map(area => {
-            if (area.id === areaId) {
-                const newFeedback = [...(area.feedback || []), feedback];
-                return { ...area, feedback: newFeedback };
-            }
-            return area;
-        });
-        localStorage.setItem('reportAreas', JSON.stringify(updatedAreas));
-        return updatedAreas;
-    });
-  }
+
+  const updateAreaProgress = async (areaId: string, progress: number): Promise<void> => {
+    await updateAreaProgressInFirestore(areaId, progress);
+  };
+
+  const addFeedback = async (areaId: string, feedback: Feedback): Promise<void> => {
+    await addFeedbackToFirestore(areaId, feedback);
+  };
 
   const getAreaById = useCallback((id: string) => {
     return reportAreas.find(area => area.id === id);

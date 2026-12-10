@@ -15,17 +15,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import { useAppContext } from "@/contexts/AppContext";
 import { ReportArea, SawResult } from "@/lib/types";
+import { getSpkSettings } from "@/lib/firestore/criteria";
+import { SPK_CRITERIA_KEYS } from "@/lib/spk/criteria";
 import { useEffect, useState } from "react";
 
 // Mapping for criteria values to scores (normalized)
-const damageLevelScores: Record<string, number> = {
-  High: 1,
-  Medium: 0.6,
-  Low: 0.3,
-};
 const roadTypeScores: Record<string, number> = {
   motorway: 10,
   trunk: 9,
@@ -56,6 +52,21 @@ const getWeightValue = (
   return typeof value === "number" && !isNaN(value) ? value : 0;
 };
 
+const getCriteriaCellValue = (area: ReportArea, criteria: string) => {
+  switch (criteria.toLowerCase().trim()) {
+    case "jumlah laporan":
+      return area.reports.length;
+    case "skor kerusakan":
+      return calculateAverage(
+        area.reports.map((r) => r.scoreDamage || 0)
+      ).toFixed(2);
+    case "jenis jalan":
+      return area.geocodingMetadata?.roadType || "-";
+    default:
+      return "-";
+  }
+};
+
 export function RecommendationDialog({
   isOpen,
   onOpenChange,
@@ -66,49 +77,50 @@ export function RecommendationDialog({
   const { reportAreas } = useAppContext();
   const [rankedAreas, setRankedAreas] = useState<SawResult[]>([]);
   const [weights, setWeights] = useState<Record<string, number>>();
-  const [criterias, setCriterias] = useState<string[] | null>(null);
+  const [criterias, setCriterias] = useState<string[]>([
+    ...SPK_CRITERIA_KEYS,
+  ]);
   const [isLoaded, setIsLoaded] = useState(false);
 
-  // Baca ulang kriteria & bobot setiap kali dialog dibuka agar perubahan
-  // dari halaman /dashboard/kriteria-anp langsung terpakai tanpa refresh.
+  // Baca bobot SPK terpusat dari Firestore setiap kali dialog dibuka agar
+  // perubahan dari halaman /dashboard/kriteria-anp langsung terpakai.
   useEffect(() => {
     if (!isOpen) return;
 
+    let active = true;
     setIsLoaded(false);
 
-    let nextCriterias: string[] | null = null;
-    let nextWeights: Record<string, number> | undefined;
-
-    try {
-      const storedCriterias = localStorage.getItem("ahpCriterias");
-      const storedWeights = localStorage.getItem("ahpResults");
-
-      if (storedCriterias) {
-        const parsedCriterias = JSON.parse(storedCriterias);
-        if (Array.isArray(parsedCriterias)) {
-          nextCriterias = parsedCriterias.map((criteria) =>
-            String(criteria)
+    const loadSettings = async () => {
+      try {
+        const settings = await getSpkSettings();
+        if (!active) return;
+        if (settings) {
+          setCriterias(
+            settings.criterias.length > 0
+              ? settings.criterias
+              : [...SPK_CRITERIA_KEYS]
           );
+          setWeights(settings.weights);
+        } else {
+          setCriterias([...SPK_CRITERIA_KEYS]);
+          setWeights(undefined);
         }
-      }
-
-      if (storedWeights) {
-        const parsedWeights = JSON.parse(storedWeights);
-        if (parsedWeights && typeof parsedWeights !== "string") {
-          nextWeights = parsedWeights;
+      } catch (error) {
+        console.error("Gagal memuat bobot SPK dari Firestore:", error);
+        if (active) {
+          setCriterias([...SPK_CRITERIA_KEYS]);
+          setWeights(undefined);
         }
+      } finally {
+        if (active) setIsLoaded(true);
       }
-    } catch (error) {
-      alert("Error: " + error);
-      localStorage.removeItem("ahpCriterias");
-      localStorage.removeItem("ahpResults");
-      nextCriterias = null;
-      nextWeights = undefined;
-    }
+    };
 
-    setCriterias(nextCriterias);
-    setWeights(nextWeights);
-    setIsLoaded(true);
+    void loadSettings();
+
+    return () => {
+      active = false;
+    };
   }, [isOpen]);
 
   useEffect(() => {
@@ -116,7 +128,7 @@ export function RecommendationDialog({
 
     const activeAreas = reportAreas.filter((area) => area.status === "Active");
 
-    if (activeAreas.length === 0) {
+    if (activeAreas.length === 0 || !weights) {
       setRankedAreas([]);
       return;
     }
@@ -145,27 +157,23 @@ export function RecommendationDialog({
     });
 
     // 2. Weighted Sum (SAW)
-    if (weights) {
-      const scoredData = normalizedData.map((area) => ({
-        ...area,
-        score:
-          area.norm_reportCount * getWeightValue(weights, "jumlah laporan") +
-          area.norm_damageLevel * getWeightValue(weights, "skor kerusakan") +
-          area.norm_roadType * getWeightValue(weights, "jenis jalan"),
-      }));
-      // 3. Ranking
-      const sortedData = scoredData
-        .sort((a, b) => b.score - a.score)
-        .map((area, index) => ({
-          ...area,
-          ranking: index + 1,
-        }));
+    const scoredData = normalizedData.map((area) => ({
+      ...area,
+      score:
+        area.norm_reportCount * getWeightValue(weights, "jumlah laporan") +
+        area.norm_damageLevel * getWeightValue(weights, "skor kerusakan") +
+        area.norm_roadType * getWeightValue(weights, "jenis jalan"),
+    }));
 
-      setRankedAreas(sortedData);
-    } else {
-      setRankedAreas([]);
-      alert("Gagal memprioritaskan!");
-    }
+    // 3. Ranking
+    const sortedData = scoredData
+      .sort((a, b) => b.score - a.score)
+      .map((area, index) => ({
+        ...area,
+        ranking: index + 1,
+      }));
+
+    setRankedAreas(sortedData);
   }, [isOpen, isLoaded, reportAreas, weights]);
 
   return (
@@ -184,13 +192,9 @@ export function RecommendationDialog({
               <TableRow>
                 <TableHead className="w-[50px]">Peringkat</TableHead>
                 <TableHead>Nama Jalan</TableHead>
-                {criterias !== null ? (
-                  criterias.map((area, index) => (
-                    <TableHead key={index}>{area}</TableHead>
-                  ))
-                ) : (
-                  <TableHead colSpan={3}>Belum ada kriteria</TableHead>
-                )}
+                {criterias.map((criteria, index) => (
+                  <TableHead key={`${criteria}-${index}`}>{criteria}</TableHead>
+                ))}
                 <TableHead>Skor Area</TableHead>
               </TableRow>
             </TableHeader>
@@ -202,15 +206,11 @@ export function RecommendationDialog({
                       {area.ranking}
                     </TableCell>
                     <TableCell>{area.streetName}</TableCell>
-                    <TableCell>{area.geocodingMetadata?.roadType}</TableCell>
-                    <TableCell>
-                      {calculateAverage(
-                        area.reports.map((r) => r.scoreDamage || 0)
-                      ).toFixed(2)}
-                    </TableCell>
-                    <TableCell className="text-center">
-                      {area.reports.length}
-                    </TableCell>
+                    {criterias.map((criteria) => (
+                      <TableCell key={`${area.id}-${criteria}`}>
+                        {getCriteriaCellValue(area, criteria)}
+                      </TableCell>
+                    ))}
                     <TableCell className="font-medium">
                       {(area.score * 100).toFixed(2)}
                     </TableCell>
@@ -218,8 +218,13 @@ export function RecommendationDialog({
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center">
-                    Tidak ada area kerusakan aktif untuk diberi peringkat.
+                  <TableCell
+                    colSpan={criterias.length + 3}
+                    className="text-center"
+                  >
+                    {!weights
+                      ? "Bobot kriteria SPK belum diatur. Buka menu Kriteria ANP terlebih dahulu."
+                      : "Tidak ada area kerusakan aktif untuk diberi peringkat."}
                   </TableCell>
                 </TableRow>
               )}

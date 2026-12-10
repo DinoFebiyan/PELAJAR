@@ -38,24 +38,31 @@ export default function AddSurveyorPage() {
     },
   });
 
-  const onSubmit = (data: RegisterFormValues) => {
+  const onSubmit = async (data: RegisterFormValues) => {
     setIsLoading(true);
-    // Register user with 'surveyor' role
-    const result = register(data.username, data.email, data.password, 'surveyor');
+    try {
+      // Register user with 'surveyor' role
+      const result = await register(data.username, data.email, data.password, 'surveyor');
 
-    setTimeout(() => {
-        if (result.success) {
-          toast({ title: 'Surveyor Added', description: `Account for ${data.username} has been created.` });
-          router.push('/dashboard');
-        } else {
-          toast({
-            variant: 'destructive',
-            title: 'Registration Failed',
-            description: result.message,
-          });
-          setIsLoading(false);
-        }
-    }, 500)
+      if (result.success) {
+        toast({ title: 'Surveyor Added', description: `Account for ${data.username} has been created.` });
+        router.push('/dashboard');
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Registration Failed',
+          description: result.message,
+        });
+        setIsLoading(false);
+      }
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Registration Failed',
+        description: 'Could not connect to the authentication service.',
+      });
+      setIsLoading(false);
+    }
   };
 
   return (

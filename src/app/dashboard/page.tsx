@@ -185,7 +185,7 @@ export default function DashboardPage() {
                  <Link href="/dashboard/kriteria-anp" passHref>
                     <DropdownMenuItem>
                       <Settings className="mr-2 h-4 w-4" />
-                      <span>Kriteria ANP</span>
+                      <span>Kriteria AHP</span>
                     </DropdownMenuItem>
                  </Link>
                 </>

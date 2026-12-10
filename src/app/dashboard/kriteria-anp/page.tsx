@@ -1,7 +1,6 @@
 "use client";
 
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -43,37 +42,22 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import Link from "next/link";
+import {
+  SPK_CRITERIA_KEYS,
+  SPK_CRITERIA_OPTIONS,
+  getSpkCriteriaLabel,
+} from "@/lib/spk/criteria";
+import { saveSpkSettings } from "@/lib/firestore/criteria";
 
 // =================================================================
-// DAFTAR KRITERIA TETAP
+// DAFTAR KRITERIA TETAP (3 kriteria, tidak dapat diubah)
 // Key harus sama persis dengan yang dibaca RecommendationDialog.
 // =================================================================
 
-const CRITERIA_OPTIONS = [
-  {
-    key: "jumlah laporan",
-    label: "Jumlah Laporan",
-    description: "Banyaknya laporan masuk di titik lokasi tersebut.",
-  },
-  {
-    key: "skor kerusakan",
-    label: "Skor Kerusakan",
-    description: "Tingkat keparahan kerusakan berdasarkan deteksi YOLO.",
-  },
-  {
-    key: "jenis jalan",
-    label: "Jenis Jalan",
-    description: "Klasifikasi hierarki jalan dari metadata peta.",
-  },
-] as const;
+const CRITERIA_OPTIONS = SPK_CRITERIA_OPTIONS;
+const FIXED_CRITERIAS = [...SPK_CRITERIA_KEYS] as string[];
 
-const sortByOptionOrder = (keys: string[]) =>
-  CRITERIA_OPTIONS.filter((option) => keys.includes(option.key)).map(
-    (option) => option.key as string
-  );
-
-const getCriteriaLabel = (key: string) =>
-  CRITERIA_OPTIONS.find((option) => option.key === key)?.label ?? key;
+const getCriteriaLabel = (key: string) => getSpkCriteriaLabel(key);
 
 // =================================================================
 // LOGIKA PERHITUNGAN AHP (TIDAK ADA PERUBAHAN)
@@ -206,7 +190,7 @@ const calculateAHP = (matriksCriteria: number[][]) => {
 // =================================================================
 
 export default function KriteriaAnpPage() {
-  const [criterias, setCriterias] = useState<string[]>([]);
+  const [criterias] = useState<string[]>([...FIXED_CRITERIAS]);
   const [data, setData] = useState<number[][]>([]);
   const [isCalculated, setIsCalculated] = useState(false);
 
@@ -239,8 +223,10 @@ export default function KriteriaAnpPage() {
         return obj;
       }, {});
 
-      localStorage.setItem('ahpResults', JSON.stringify(dataToSave));
-      localStorage.setItem('ahpCriterias', JSON.stringify(criterias));
+      // Simpan bobot terpusat ke Firestore agar dipakai semua perangkat.
+      saveSpkSettings({ weights: dataToSave }).catch((error) => {
+        console.error("Gagal menyimpan bobot SPK ke Firestore:", error);
+      });
     }
   }, [isCalculated, results, criterias]);
 
@@ -254,29 +240,6 @@ export default function KriteriaAnpPage() {
     window.addEventListener("resize", handleResize);
     handleResize();
     return () => window.removeEventListener("resize", handleResize);
-  }, []);
-
-  useEffect(() => {
-    let initialCriterias = sortByOptionOrder(
-      CRITERIA_OPTIONS.map((option) => option.key as string)
-    );
-    try {
-      const stored = localStorage.getItem("ahpCriterias");
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed)) {
-          const filtered = sortByOptionOrder(
-            parsed.map((value) => String(value).toLowerCase().trim())
-          );
-          if (filtered.length > 0) {
-            initialCriterias = filtered;
-          }
-        }
-      }
-    } catch {
-      // Abaikan data localStorage yang rusak dan gunakan default.
-    }
-    setCriterias(initialCriterias);
   }, []);
 
   useEffect(() => {
@@ -300,15 +263,6 @@ export default function KriteriaAnpPage() {
     newData[col][row] = 1 / value;
     setData(newData);
     setIsCalculated(false);
-  };
-
-  const toggleCriteria = (key: string) => {
-    setCriterias((prev) => {
-      const next = prev.includes(key)
-        ? prev.filter((criteria) => criteria !== key)
-        : [...prev, key];
-      return sortByOptionOrder(next);
-    });
   };
 
   const showModalMessage = (
@@ -439,7 +393,8 @@ export default function KriteriaAnpPage() {
                     <AlertDescription className="text-sm">
                       <ul className="list-disc list-inside space-y-1">
                         <li>
-                          Centang minimal 2 kriteria yang akan digunakan.
+                          Tiga kriteria tetap (Jumlah Laporan, Skor Kerusakan,
+                          Jenis Jalan) selalu digunakan.
                         </li>
                         <li>
                           Klik "Isi Matriks" untuk membandingkan setiap
@@ -454,7 +409,7 @@ export default function KriteriaAnpPage() {
                           paling penting.
                         </li>
                         <li>
-                          Rasio konsistensi (`CR`) harus kurang dari 10% ({"<"}{" "}
+                          Rasio konsistensi harus kurang dari 10% ({"<"}{" "}
                           0.1) untuk hasil yang valid.
                         </li>
                       </ul>
@@ -465,7 +420,7 @@ export default function KriteriaAnpPage() {
                   <div className="flex items-center justify-between">
                     <Label>Kriteria Penilaian</Label>
                     <span className="text-sm text-gray-500">
-                      {criterias.length} dipilih (minimal 2)
+                      {criterias.length} kriteria tetap
                     </span>
                   </div>
                   <div className="space-y-2">
@@ -474,19 +429,9 @@ export default function KriteriaAnpPage() {
                         key={option.key}
                         className="flex items-start gap-3 rounded-lg border p-3"
                       >
-                        <Checkbox
-                          id={`criteria-${option.key}`}
-                          checked={criterias.includes(option.key)}
-                          onCheckedChange={() => toggleCriteria(option.key)}
-                          className="mt-1"
-                        />
+                        <CheckCircle className="mt-1 h-5 w-5 text-green-600" />
                         <div className="space-y-1">
-                          <Label
-                            htmlFor={`criteria-${option.key}`}
-                            className="cursor-pointer font-medium"
-                          >
-                            {option.label}
-                          </Label>
+                          <Label className="font-medium">{option.label}</Label>
                           <p className="text-sm text-gray-500">
                             {option.description}
                           </p>
@@ -494,12 +439,6 @@ export default function KriteriaAnpPage() {
                       </div>
                     ))}
                   </div>
-                  {criterias.length < 2 && (
-                    <p className="text-sm text-red-600">
-                      Pilih minimal 2 kriteria untuk melanjutkan ke pengisian
-                      matriks.
-                    </p>
-                  )}
                   <Link href="/dashboard">
                     <Button className="my-3">Kembali</Button>
                   </Link>{" "}
@@ -673,7 +612,7 @@ export default function KriteriaAnpPage() {
             </Tabs>
           </CardContent>
           <CardFooter className="flex justify-center text-sm text-gray-500">
-            Dibuat dengan 💖 dan Analisis AHP.
+            Dibuat dengan Analisis AHP.
           </CardFooter>
         </Card>
       </div>

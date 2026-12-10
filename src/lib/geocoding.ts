@@ -491,7 +491,7 @@ class GeocodingService {
   }
 
   private loadCache(): void {
-    if (typeof localStorage === 'undefined') return;
+    if (typeof window === 'undefined' || typeof localStorage === 'undefined') return;
     try {
       const storedCache = localStorage.getItem('geocoding_cache');
       if (storedCache) {
@@ -505,7 +505,7 @@ class GeocodingService {
   }
 
   private persistCache(): void {
-    if (typeof localStorage === 'undefined') return;
+    if (typeof window === 'undefined' || typeof localStorage === 'undefined') return;
     try {
       const serializedCache = JSON.stringify(Array.from(this.cache.entries()));
       localStorage.setItem('geocoding_cache', serializedCache);
@@ -540,7 +540,7 @@ class GeocodingService {
    */
   clearCache(): void {
     this.cache.clear();
-    if(typeof localStorage !== 'undefined') {
+    if(typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
         localStorage.removeItem('geocoding_cache');
     }
   }

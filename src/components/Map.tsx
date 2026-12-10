@@ -88,23 +88,33 @@ const InformationWindow = ({ area, isAdmin }: { area: ReportArea, isAdmin: boole
             return;
         }
 
-        await addFeedback(area.id, {
-            userId: user.username,
-            username: user.username,
-            comment,
-            rating: isRepaired ? rating : 0,
-            submittedAt: new Date().toISOString()
-        });
-        setComment('');
-        setRating(0);
-        toast({ title: 'Success', description: 'Umpan balik Anda telah dikirim.' });
+        try {
+            await addFeedback(area.id, {
+                userId: user.username,
+                username: user.username,
+                comment,
+                rating: isRepaired ? rating : 0,
+                submittedAt: new Date().toISOString()
+            });
+            setComment('');
+            setRating(0);
+            toast({ title: 'Success', description: 'Umpan balik Anda telah dikirim.' });
+        } catch (error) {
+            console.error('Gagal mengirim umpan balik:', error);
+            toast({ variant: 'destructive', title: 'Gagal', description: 'Umpan balik gagal disimpan. Coba lagi.' });
+        }
     };
     
-    const handleProgressSave = () => {
+    const handleProgressSave = async () => {
         const newProgress = Number(progress);
         if (newProgress >= 0 && newProgress <= 100) {
-            updateAreaProgress(area.id, newProgress);
-            toast({ title: 'Progress Updated', description: `Progress untuk ${area.streetName} diatur ke ${newProgress}%` });
+            try {
+                await updateAreaProgress(area.id, newProgress);
+                toast({ title: 'Progress Updated', description: `Progress untuk ${area.streetName} diatur ke ${newProgress}%` });
+            } catch (error) {
+                console.error('Gagal menyimpan progress:', error);
+                toast({ variant: 'destructive', title: 'Gagal', description: 'Progress gagal disimpan. Coba lagi.' });
+            }
         } else {
             toast({ variant: 'destructive', title: 'Invalid Progress', description: 'Progress harus di antara 0 dan 100.' });
         }

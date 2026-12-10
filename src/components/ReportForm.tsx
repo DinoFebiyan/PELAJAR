@@ -17,6 +17,7 @@ import calculatePolygonArea from "@/utils/calculatePolygonArea";
 import { DetectionResult } from "@/lib/types/DetectionResult";
 import calculateTOPSIS from "@/utils/topsis-yolo";
 import { fetchJsonSafely, readJsonResponse } from "@/lib/safe-json";
+import { compressImage } from "@/lib/image";
 
 export function ReportForm() {
   const { addReport, user } = useAppContext();
@@ -253,8 +254,11 @@ export function ReportForm() {
         finalScore += topsis![i];
       }
 
-      await addReport({
-        image: capturedImage,
+      // Kompres foto agar aman disimpan sebagai string base64 di Firestore.
+      const storedImage = await compressImage(capturedImage);
+
+      const saved = await addReport({
+        image: storedImage,
         labelPath: resultYolo.labelPath,
         scoreDamage: finalScore,
         roadType: roadInfo?.roadType,
@@ -262,6 +266,11 @@ export function ReportForm() {
         coords,
         ...roadInfo, // roadName, roadType, roadLength
       });
+      if (!saved) {
+        throw new Error(
+          "Laporan gagal disimpan. Pastikan Firebase sudah dikonfigurasi dan Anda masih login."
+        );
+      }
       toast({
         title: "Report Submitted",
         description: "Thank you for your contribution.",

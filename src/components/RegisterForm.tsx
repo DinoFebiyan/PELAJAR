@@ -36,18 +36,27 @@ export function RegisterForm() {
     },
   });
 
-  const onSubmit = (data: RegisterFormValues) => {
+  const onSubmit = async (data: RegisterFormValues) => {
     setIsLoading(true);
-    const result = register(data.username, data.email, data.password);
+    try {
+      const result = await register(data.username, data.email, data.password);
 
-    if (result.success) {
-      toast({ title: 'Registration Successful', description: 'Please log in with your new account.' });
-      router.push('/login');
-    } else {
+      if (result.success) {
+        toast({ title: 'Registration Successful', description: 'Please log in with your new account.' });
+        router.push('/login');
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Registration Failed',
+          description: result.message,
+        });
+        setIsLoading(false);
+      }
+    } catch (error) {
       toast({
         variant: 'destructive',
         title: 'Registration Failed',
-        description: result.message,
+        description: 'Could not connect to the authentication service.',
       });
       setIsLoading(false);
     }
