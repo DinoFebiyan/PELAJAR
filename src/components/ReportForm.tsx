@@ -16,6 +16,7 @@ import urlToFile from "@/lib/url-to-file";
 import calculatePolygonArea from "@/utils/calculatePolygonArea";
 import { DetectionResult } from "@/lib/types/DetectionResult";
 import calculateTOPSIS from "@/utils/topsis-yolo";
+import { fetchJsonSafely, readJsonResponse } from "@/lib/safe-json";
 
 export function ReportForm() {
   const { addReport, user } = useAppContext();
@@ -188,13 +189,30 @@ export function ReportForm() {
         method: "POST",
         body: formData,
       });
-      // mendapatkan hasil json dari api deteksi yolo
-      const resultYolo = await response.json();
-      // mendapatkan file label yang telah dikirim deteksi yolo
-      const fetchLabel = await fetch(resultYolo.labelPath);
-      // mengambil isi file label dalam bentuk json
-      const dataLabel = await fetchLabel.json();
-      const processedResults = dataLabel.detections.map(
+      // mendapatkan hasil json dari api deteksi yolo secara aman
+      const yoloResult = await readJsonResponse<any>(response);
+      const resultYolo = yoloResult.data || {
+        success: true,
+        fallback: true,
+        labelPath: "",
+        predictions: [],
+      };
+
+      let rawDetections: DetectionResult[] = [];
+
+      if (resultYolo.labelPath) {
+        try {
+          const fetchLabel = await fetch(resultYolo.labelPath);
+          const labelResult = await readJsonResponse<any>(fetchLabel);
+          if (labelResult.ok && Array.isArray(labelResult.data?.detections)) {
+            rawDetections = labelResult.data.detections;
+          }
+        } catch (labelErr) {
+          console.warn("Gagal membaca file label YOLO:", labelErr);
+        }
+      }
+
+      const processedResults = rawDetections.map(
         (detection: DetectionResult) => {
           let className;
           switch (detection.class_name) {
@@ -430,15 +448,22 @@ async function fetchRoadInfo(lat: number, lon: number) {
     (._;>;);
     out geom;
   `;
-  const response = await fetch("https://overpass-api.de/api/interpreter", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-      "User-Agent": "PELAJAR-DesainPelaporanJalan/1.0 (your-email@example.com)",
-    },
-    body: "data=" + encodeURIComponent(query),
-  });
-  const data = await response.json();
+  const result = await fetchJsonSafely<any>(
+    "https://overpass-api.de/api/interpreter",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent":
+          "PELAJAR-DesainPelaporanJalan/1.0 (your-email@example.com)",
+      },
+      body: "data=" + encodeURIComponent(query),
+    }
+  );
+
+  if (!result.ok || !result.data?.elements) return null;
+
+  const data = result.data;
   const way = data.elements.find(
     (el: any) => el.type === "way" && el.tags && el.tags.name
   );

@@ -71,8 +71,17 @@ export async function GET(request: Request) {
 // Add POST method support for batch geocoding (future enhancement)
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const { coordinates } = body;
+    let body: any;
+    try {
+      const rawText = await request.text();
+      body = JSON.parse(rawText || '{}');
+    } catch {
+      return NextResponse.json({
+        error: 'Invalid JSON payload in request body'
+      }, { status: 400 });
+    }
+
+    const { coordinates } = body || {};
 
     if (!Array.isArray(coordinates)) {
       return NextResponse.json({ 

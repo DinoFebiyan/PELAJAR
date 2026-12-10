@@ -42,6 +42,20 @@ const roadTypeScores: Record<string, number> = {
 const calculateAverage = (arr: number[]) =>
   arr.length > 0 ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
 
+const getWeightValue = (
+  weights: Record<string, number> | undefined,
+  key: string
+): number => {
+  if (!weights) return 0;
+  const target = key.toLowerCase().trim();
+  const matchKey = Object.keys(weights).find(
+    (weightKey) => weightKey.toLowerCase().trim() === target
+  );
+  if (!matchKey) return 0;
+  const value = weights[matchKey];
+  return typeof value === "number" && !isNaN(value) ? value : 0;
+};
+
 export function RecommendationDialog({
   isOpen,
   onOpenChange,
@@ -53,84 +67,106 @@ export function RecommendationDialog({
   const [rankedAreas, setRankedAreas] = useState<SawResult[]>([]);
   const [weights, setWeights] = useState<Record<string, number>>();
   const [criterias, setCriterias] = useState<string[] | null>(null);
+  const [isLoaded, setIsLoaded] = useState(false);
 
+  // Baca ulang kriteria & bobot setiap kali dialog dibuka agar perubahan
+  // dari halaman /dashboard/kriteria-anp langsung terpakai tanpa refresh.
   useEffect(() => {
-    if (isOpen) {
-      const activeAreas = reportAreas.filter(
-        (area) => area.status === "Active"
-      );
+    if (!isOpen) return;
 
-      if (activeAreas.length === 0) {
-        setRankedAreas([]);
-        return;
-      }
+    setIsLoaded(false);
 
-      // 1. Normalization
-      const maxReportCount = Math.max(
-        ...activeAreas.map((a) => a.reports.length),
-        1
-      );
+    let nextCriterias: string[] | null = null;
+    let nextWeights: Record<string, number> | undefined;
 
-      const normalizedData = activeAreas.map((area) => {
-        const avgDamage = calculateAverage(
-          area.reports.map((r) => r.scoreDamage || 0)
-        );
-        const roadType =
-          area.geocodingMetadata && area.geocodingMetadata.roadType
-            ? roadTypeScores[area.geocodingMetadata.roadType] || 0
-            : 0;
+    try {
+      const storedCriterias = localStorage.getItem("ahpCriterias");
+      const storedWeights = localStorage.getItem("ahpResults");
 
-        return {
-          ...area,
-          norm_reportCount: area.reports.length / maxReportCount,
-          norm_damageLevel: avgDamage,
-          norm_roadType: roadType,
-        };
-      });
-
-      // 2. Weighted Sum (SAW)
-      if (weights) {
-        const scoredData = normalizedData.map((area) => ({
-          ...area,
-          score:
-            area.norm_reportCount * weights["jumlah laporan"] +
-            area.norm_damageLevel * weights["skor kerusakan"] +
-            area.norm_roadType * weights["jenis jalan"],
-        }));
-        // 3. Ranking
-        const sortedData = scoredData
-          .sort((a, b) => b.score - a.score)
-          .map((area, index) => ({
-            ...area,
-            ranking: index + 1,
-          }));
-
-        setRankedAreas(sortedData);
-      } else {
-        alert("Gagal memprioritaskan!");
-      }
-    }
-  }, [isOpen, reportAreas]);
-
-  useEffect(() => {
-    const criterias = localStorage.getItem("ahpCriterias");
-    const weights = localStorage.getItem("ahpResults");
-
-    if (criterias && weights) {
-      try {
-        const parsedCriterias = JSON.parse(criterias);
-        const parsedWeights = JSON.parse(weights);
-        setCriterias(parsedCriterias);
-        if (typeof parsedWeights !== "string") {
-          setWeights(parsedWeights);
+      if (storedCriterias) {
+        const parsedCriterias = JSON.parse(storedCriterias);
+        if (Array.isArray(parsedCriterias)) {
+          nextCriterias = parsedCriterias.map((criteria) =>
+            String(criteria)
+          );
         }
-      } catch (error) {
-        alert("Error: " + error);
-        localStorage.removeItem("ahpCriterias");
-        localStorage.removeItem("ahpResults");
       }
+
+      if (storedWeights) {
+        const parsedWeights = JSON.parse(storedWeights);
+        if (parsedWeights && typeof parsedWeights !== "string") {
+          nextWeights = parsedWeights;
+        }
+      }
+    } catch (error) {
+      alert("Error: " + error);
+      localStorage.removeItem("ahpCriterias");
+      localStorage.removeItem("ahpResults");
+      nextCriterias = null;
+      nextWeights = undefined;
     }
-  }, []);
+
+    setCriterias(nextCriterias);
+    setWeights(nextWeights);
+    setIsLoaded(true);
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || !isLoaded) return;
+
+    const activeAreas = reportAreas.filter((area) => area.status === "Active");
+
+    if (activeAreas.length === 0) {
+      setRankedAreas([]);
+      return;
+    }
+
+    // 1. Normalization
+    const maxReportCount = Math.max(
+      ...activeAreas.map((a) => a.reports.length),
+      1
+    );
+
+    const normalizedData = activeAreas.map((area) => {
+      const avgDamage = calculateAverage(
+        area.reports.map((r) => r.scoreDamage || 0)
+      );
+      const roadType =
+        area.geocodingMetadata && area.geocodingMetadata.roadType
+          ? roadTypeScores[area.geocodingMetadata.roadType] || 0
+          : 0;
+
+      return {
+        ...area,
+        norm_reportCount: area.reports.length / maxReportCount,
+        norm_damageLevel: avgDamage,
+        norm_roadType: roadType,
+      };
+    });
+
+    // 2. Weighted Sum (SAW)
+    if (weights) {
+      const scoredData = normalizedData.map((area) => ({
+        ...area,
+        score:
+          area.norm_reportCount * getWeightValue(weights, "jumlah laporan") +
+          area.norm_damageLevel * getWeightValue(weights, "skor kerusakan") +
+          area.norm_roadType * getWeightValue(weights, "jenis jalan"),
+      }));
+      // 3. Ranking
+      const sortedData = scoredData
+        .sort((a, b) => b.score - a.score)
+        .map((area, index) => ({
+          ...area,
+          ranking: index + 1,
+        }));
+
+      setRankedAreas(sortedData);
+    } else {
+      setRankedAreas([]);
+      alert("Gagal memprioritaskan!");
+    }
+  }, [isOpen, isLoaded, reportAreas, weights]);
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -149,9 +185,11 @@ export function RecommendationDialog({
                 <TableHead className="w-[50px]">Peringkat</TableHead>
                 <TableHead>Nama Jalan</TableHead>
                 {criterias !== null ? (
-                  criterias.map((area) => <TableHead>{area}</TableHead>)
+                  criterias.map((area, index) => (
+                    <TableHead key={index}>{area}</TableHead>
+                  ))
                 ) : (
-                  <div>Belum ada kriteria</div>
+                  <TableHead colSpan={3}>Belum ada kriteria</TableHead>
                 )}
                 <TableHead>Skor Area</TableHead>
               </TableRow>
@@ -180,7 +218,7 @@ export function RecommendationDialog({
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center">
+                  <TableCell colSpan={6} className="text-center">
                     Tidak ada area kerusakan aktif untuk diberi peringkat.
                   </TableCell>
                 </TableRow>

@@ -1,11 +1,10 @@
 "use client";
 
 import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Separator } from "@/components/ui/separator";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Select,
@@ -44,6 +43,37 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import Link from "next/link";
+
+// =================================================================
+// DAFTAR KRITERIA TETAP
+// Key harus sama persis dengan yang dibaca RecommendationDialog.
+// =================================================================
+
+const CRITERIA_OPTIONS = [
+  {
+    key: "jumlah laporan",
+    label: "Jumlah Laporan",
+    description: "Banyaknya laporan masuk di titik lokasi tersebut.",
+  },
+  {
+    key: "skor kerusakan",
+    label: "Skor Kerusakan",
+    description: "Tingkat keparahan kerusakan berdasarkan deteksi YOLO.",
+  },
+  {
+    key: "jenis jalan",
+    label: "Jenis Jalan",
+    description: "Klasifikasi hierarki jalan dari metadata peta.",
+  },
+] as const;
+
+const sortByOptionOrder = (keys: string[]) =>
+  CRITERIA_OPTIONS.filter((option) => keys.includes(option.key)).map(
+    (option) => option.key as string
+  );
+
+const getCriteriaLabel = (key: string) =>
+  CRITERIA_OPTIONS.find((option) => option.key === key)?.label ?? key;
 
 // =================================================================
 // LOGIKA PERHITUNGAN AHP (TIDAK ADA PERUBAHAN)
@@ -197,7 +227,6 @@ export default function KriteriaAnpPage() {
   const [inputMessage, setInputMessage] = useState("");
   const [alertType, setAlertType] = useState("info");
   const [showGuide, setShowGuide] = useState(false);
-  const [customCriteriaName, setCustomCriteriaName] = useState("");
   const [activeTab, setActiveTab] = useState("input");
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -228,6 +257,29 @@ export default function KriteriaAnpPage() {
   }, []);
 
   useEffect(() => {
+    let initialCriterias = sortByOptionOrder(
+      CRITERIA_OPTIONS.map((option) => option.key as string)
+    );
+    try {
+      const stored = localStorage.getItem("ahpCriterias");
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          const filtered = sortByOptionOrder(
+            parsed.map((value) => String(value).toLowerCase().trim())
+          );
+          if (filtered.length > 0) {
+            initialCriterias = filtered;
+          }
+        }
+      }
+    } catch {
+      // Abaikan data localStorage yang rusak dan gunakan default.
+    }
+    setCriterias(initialCriterias);
+  }, []);
+
+  useEffect(() => {
     resetData(criterias);
   }, [criterias]);
 
@@ -250,23 +302,13 @@ export default function KriteriaAnpPage() {
     setIsCalculated(false);
   };
 
-  const addCriteria = () => {
-    const trimmedName = customCriteriaName.trim();
-    if (criterias.length >= 10) {
-      showModalMessage("Maksimal 10 kriteria dapat ditambahkan.", "error");
-      return;
-    }
-    if (trimmedName !== "" && !criterias.includes(trimmedName)) {
-      setCriterias([...criterias, trimmedName]);
-      setCustomCriteriaName("");
-    } else {
-      showModalMessage("Nama kriteria tidak valid atau sudah ada.", "error");
-    }
-  };
-
-  const removeCriteria = (name: string) => {
-    const newCriterias = criterias.filter((c) => c !== name);
-    setCriterias(newCriterias);
+  const toggleCriteria = (key: string) => {
+    setCriterias((prev) => {
+      const next = prev.includes(key)
+        ? prev.filter((criteria) => criteria !== key)
+        : [...prev, key];
+      return sortByOptionOrder(next);
+    });
   };
 
   const showModalMessage = (
@@ -397,7 +439,7 @@ export default function KriteriaAnpPage() {
                     <AlertDescription className="text-sm">
                       <ul className="list-disc list-inside space-y-1">
                         <li>
-                          Tambahkan atau hapus kriteria pada formulir di bawah.
+                          Centang minimal 2 kriteria yang akan digunakan.
                         </li>
                         <li>
                           Klik "Isi Matriks" untuk membandingkan setiap
@@ -419,46 +461,45 @@ export default function KriteriaAnpPage() {
                     </AlertDescription>
                   </Alert>
                 )}
-                <div className="space-y-2">
-                  <Label htmlFor="new-criteria">Tambah Kriteria Baru</Label>
-                  <div className="flex space-x-2">
-                    <Input
-                      id="new-criteria"
-                      value={customCriteriaName}
-                      onChange={(e) => setCustomCriteriaName(e.target.value)}
-                      placeholder="Contoh: Biaya, Kualitas, Lokasi"
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") addCriteria();
-                      }}
-                    />
-                    <Button
-                      onClick={addCriteria}
-                      disabled={
-                        customCriteriaName.trim() === "" ||
-                        criterias.length >= 10
-                      }
-                    >
-                      Tambah
-                    </Button>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <Label>Kriteria Penilaian</Label>
+                    <span className="text-sm text-gray-500">
+                      {criterias.length} dipilih (minimal 2)
+                    </span>
                   </div>
-                </div>
-                <Separator />
-                <div className="space-y-2">
-                  <Label>Kriteria Saat Ini ({criterias.length})</Label>
-                  <div className="flex flex-wrap gap-2">
-                    {criterias.map((c, index) => (
+                  <div className="space-y-2">
+                    {CRITERIA_OPTIONS.map((option) => (
                       <div
-                        key={index}
-                        className="flex items-center bg-gray-200 text-gray-800 px-3 py-1 rounded-full text-sm"
+                        key={option.key}
+                        className="flex items-start gap-3 rounded-lg border p-3"
                       >
-                        <span>{c}</span>
-                        <XCircle
-                          className="w-4 h-4 ml-2 text-gray-500 cursor-pointer hover:text-red-500"
-                          onClick={() => removeCriteria(c)}
+                        <Checkbox
+                          id={`criteria-${option.key}`}
+                          checked={criterias.includes(option.key)}
+                          onCheckedChange={() => toggleCriteria(option.key)}
+                          className="mt-1"
                         />
+                        <div className="space-y-1">
+                          <Label
+                            htmlFor={`criteria-${option.key}`}
+                            className="cursor-pointer font-medium"
+                          >
+                            {option.label}
+                          </Label>
+                          <p className="text-sm text-gray-500">
+                            {option.description}
+                          </p>
+                        </div>
                       </div>
                     ))}
                   </div>
+                  {criterias.length < 2 && (
+                    <p className="text-sm text-red-600">
+                      Pilih minimal 2 kriteria untuk melanjutkan ke pengisian
+                      matriks.
+                    </p>
+                  )}
                   <Link href="/dashboard">
                     <Button className="my-3">Kembali</Button>
                   </Link>{" "}
@@ -486,7 +527,8 @@ export default function KriteriaAnpPage() {
                           className="p-4 bg-gray-50 rounded-lg shadow-sm"
                         >
                           <Label className="font-semibold text-lg flex justify-between items-center mb-4">
-                            <span>{c1}</span> vs <span>{c2}</span>
+                            <span>{getCriteriaLabel(c1)}</span> vs{" "}
+                            <span>{getCriteriaLabel(c2)}</span>
                           </Label>
                           <div className="flex flex-col items-center">
                             <Slider
@@ -501,7 +543,8 @@ export default function KriteriaAnpPage() {
                             />
                             <div className="mt-2 text-sm text-center">
                               <span className="font-medium text-gray-700">
-                                Pentingnya {c1} terhadap {c2}:
+                                Pentingnya {getCriteriaLabel(c1)} terhadap{" "}
+                                {getCriteriaLabel(c2)}:
                               </span>
                               <span className="font-bold ml-2">
                                 {getSliderValueText(value)}
@@ -558,7 +601,7 @@ export default function KriteriaAnpPage() {
                                 className={i === 0 ? "bg-blue-50" : ""}
                               >
                                 <TableCell className="font-medium">
-                                  {c}
+                                  {getCriteriaLabel(c)}
                                 </TableCell>
                                 <TableCell className="text-right font-bold">
                                   {(results.averageRow[i] * 100).toFixed(2)}%

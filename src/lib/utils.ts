@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
+import { fetchJsonSafely } from "@/lib/safe-json"
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -20,26 +21,41 @@ export async function getStreetNameFromOverpass(
   metadata?: any 
 }> {
   try {
-    const response = await fetch(`/api/geocode?lat=${lat}&lng=${lng}`);
-    
-    if (!response.ok) {
-      // Try to get error details from response
-      const errorData = await response.json().catch(() => ({}));
-      
-      if (errorData.fallback) {
+    const result = await fetchJsonSafely<{
+      streetName?: string;
+      streetCoords?: { lat: number; lng: number };
+      metadata?: any;
+      fallback?: { streetName: string; streetCoords: { lat: number; lng: number } };
+      details?: string;
+    }>(`/api/geocode?lat=${lat}&lng=${lng}`);
+
+    if (!result.ok || !result.data) {
+      // Endpoint dapat mengembalikan status 500/502/503 dengan payload JSON
+      // berisi fallback, atau body non-JSON sama sekali.
+      const errorData = result.data;
+
+      if (errorData?.fallback) {
         console.warn('Geocoding API failed, using fallback:', errorData.fallback);
         return {
           streetName: errorData.fallback.streetName,
           streetCoords: errorData.fallback.streetCoords,
-          metadata: { source: 'fallback', error: errorData.details }
+          metadata: { source: 'fallback', error: errorData.details || result.error }
         };
       }
-      
-      throw new Error(`API request failed with status ${response.status}: ${errorData.details || 'Unknown error'}`);
+
+      throw new Error(
+        `API request failed with status ${result.status}: ${
+          errorData?.details || result.error || 'Unknown error'
+        }`
+      );
     }
-    
-    const data = await response.json();
-    
+
+    const data = result.data;
+
+    if (!data.streetName || !data.streetCoords) {
+      throw new Error("Geocoding API response tidak lengkap");
+    }
+
     // Log geocoding result for debugging
     if (data.metadata) {
       console.log('Geocoding success:', {
@@ -87,23 +103,25 @@ export async function batchGeocode(
   error?: string;
 }>> {
   try {
-    const response = await fetch('/api/geocode', {
+    const result = await fetchJsonSafely<{ results?: any[] }>('/api/geocode', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ coordinates })
     });
 
-    if (!response.ok) {
-      throw new Error(`Batch geocoding failed with status ${response.status}`);
+    if (!result.ok || !Array.isArray(result.data?.results)) {
+      throw new Error(
+        `Batch geocoding failed with status ${result.status}: ${result.error || 'Invalid response'}`
+      );
     }
 
-    const data = await response.json();
-    return data.results.map((result: any) => ({
-      success: result.success,
-      streetName: result.success ? result.data.streetName : result.fallback?.streetName,
-      streetCoords: result.success ? result.data.streetCoords : result.fallback?.streetCoords,
-      metadata: result.success ? result.data.metadata : { source: 'fallback', error: result.error },
-      error: result.success ? undefined : result.error
+    const data = result.data;
+    return data.results.map((item: any) => ({
+      success: item.success,
+      streetName: item.success ? item.data?.streetName : item.fallback?.streetName,
+      streetCoords: item.success ? item.data?.streetCoords : item.fallback?.streetCoords,
+      metadata: item.success ? item.data?.metadata : { source: 'fallback', error: item.error },
+      error: item.success ? undefined : item.error
     }));
 
   } catch (error) {

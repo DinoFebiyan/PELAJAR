@@ -3,6 +3,7 @@
  * Supports multiple providers with fallback, caching, and retry mechanisms
  */
 import { GeocodingMetadata, GeocodingResult as GeocodingResultType, CachedGeocodingResult, GeocodingConfig } from './types';
+import { readJsonResponse } from './safe-json';
 
 
 export interface GeocodingResult extends GeocodingResultType {
@@ -148,12 +149,14 @@ class GeocodingService {
       signal: AbortSignal.timeout(this.config.timeout),
     });
 
-    if (!response.ok) {
-      throw new Error(`Overpass API error: ${response.status}`);
+    const result = await readJsonResponse<any>(response);
+
+    if (!result.ok || !result.data) {
+      // Overpass dapat mengembalikan 502/503 atau body HTML teks saat down.
+      throw new Error(result.error || `Overpass API error: ${response.status}`);
     }
 
-    const data = await response.json();
-    return this.processOverpassResult(data, lat, lng);
+    return this.processOverpassResult(result.data, lat, lng);
   }
 
   /**
@@ -332,12 +335,13 @@ class GeocodingService {
       signal: AbortSignal.timeout(this.config.timeout),
     });
 
-    if (!response.ok) {
-      throw new Error(`Nominatim API error: ${response.status}`);
+    const result = await readJsonResponse<any>(response);
+
+    if (!result.ok || !result.data) {
+      throw new Error(result.error || `Nominatim API error: ${response.status}`);
     }
 
-    const data = await response.json();
-    return this.processNominatimResult(data, lat, lng);
+    return this.processNominatimResult(result.data, lat, lng);
   }
 
   /**

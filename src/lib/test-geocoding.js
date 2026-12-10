@@ -3,6 +3,16 @@
  * Run with: node src/lib/test-geocoding.js
  */
 
+// Helper aman pembacaan JSON
+async function safeJson(response) {
+  try {
+    const text = await response.text();
+    return JSON.parse(text);
+  } catch {
+    return {};
+  }
+}
+
 // Simple test function to verify geocoding functionality
 async function testGeocodingSystem() {
   console.log('🧪 Testing Enhanced Geocoding System...\n');
@@ -29,7 +39,7 @@ async function testGeocodingSystem() {
       const response = await fetch(`http://localhost:3000/api/geocode?lat=${coord.lat}&lng=${coord.lng}`);
       
       if (response.ok) {
-        const result = await response.json();
+        const result = await safeJson(response);
         console.log(`✅ Success: ${result.streetName}`);
         if (result.metadata) {
           console.log(`   📊 Confidence: ${(result.metadata.confidence * 100).toFixed(1)}%`);
@@ -39,7 +49,7 @@ async function testGeocodingSystem() {
           }
         }
       } else {
-        const error = await response.json();
+        const error = await safeJson(response);
         console.log(`❌ Failed: ${error.error}`);
         if (error.fallback) {
           console.log(`   🔄 Fallback: ${error.fallback.streetName}`);
@@ -97,7 +107,7 @@ async function performanceTest() {
     
     try {
       const response = await fetch(`http://localhost:3000/api/geocode?lat=${testCoord.lat}&lng=${testCoord.lng}`);
-      await response.json();
+      await safeJson(response);
       const endTime = Date.now();
       const duration = endTime - startTime;
       times.push(duration);
@@ -136,14 +146,14 @@ async function cacheTest() {
   console.log('First request (should hit API):');
   const start1 = Date.now();
   const response1 = await fetch(`http://localhost:3000/api/geocode?lat=${testCoord.lat}&lng=${testCoord.lng}`);
-  const result1 = await response1.json();
+  const result1 = await safeJson(response1);
   const time1 = Date.now() - start1;
   console.log(`Time: ${time1}ms, Result: ${result1.streetName}`);
   
   console.log('\nSecond request (should use cache):');
   const start2 = Date.now();
   const response2 = await fetch(`http://localhost:3000/api/geocode?lat=${testCoord.lat}&lng=${testCoord.lng}`);
-  const result2 = await response2.json();
+  const result2 = await safeJson(response2);
   const time2 = Date.now() - start2;
   console.log(`Time: ${time2}ms, Result: ${result2.streetName}`);
   
