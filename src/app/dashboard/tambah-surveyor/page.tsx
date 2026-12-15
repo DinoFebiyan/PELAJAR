@@ -126,7 +126,7 @@ export default function AddSurveyorPage() {
                   )}
                 />
                 <Button type="submit" className="w-full" disabled={isLoading}>
-                  {isLoading ? <Loader2 className="animate-spin" /> : 'Create Surveyor Account'}
+                  {isLoading ? <Loader2 className="animate-spin" /> : 'Buat Akun Surveyor'}
                   {!isLoading && <UserPlus className="ml-2 h-4 w-4" />}
                 </Button>
               </form>

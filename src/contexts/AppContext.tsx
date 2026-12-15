@@ -17,6 +17,7 @@ import {
   createUser,
   getSessionUser,
   ensureDefaultUsers,
+  updateUserInFirestore,
   SESSION_STORAGE_KEY,
 } from '@/lib/firestore/users';
 
@@ -77,6 +78,7 @@ interface AppContextType {
   getAreaById: (id: string) => ReportArea | undefined;
   isAreaDetailOpen: boolean;
   setAreaDetailOpen: (isOpen: boolean) => void;
+  updateAccount: (username: string, email: string, password?: string) => Promise<{ success: boolean; message: string }>;
 }
 
 const AppContext = React.createContext<AppContextType | undefined>(undefined);
@@ -269,6 +271,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return reportAreas.find(area => area.id === id);
   }, [reportAreas]);
 
+  const updateAccount = async (username: string, email: string, password?: string): Promise<{ success: boolean; message: string }> => {
+    if (!user || !(user as any).id) {
+      return { success: false, message: 'Pengguna tidak ditemukan.' };
+    }
+    const userId = (user as any).id;
+    const result = await updateUserInFirestore(userId, username, email, password);
+    if (result.success) {
+      const updated = await getSessionUser(userId);
+      if (updated) {
+        setUser(updated);
+      }
+    }
+    return result;
+  };
+
   const value = {
     user,
     loading,
@@ -282,6 +299,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     getAreaById,
     isAreaDetailOpen,
     setAreaDetailOpen,
+    updateAccount,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

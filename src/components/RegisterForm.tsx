@@ -14,9 +14,9 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Loader2, UserPlus } from 'lucide-react';
 
 const formSchema = z.object({
-  username: z.string().min(3, 'Username must be at least 3 characters.'),
-  email: z.string().email('Please enter a valid email address.'),
-  password: z.string().min(6, 'Password must be at least 6 characters.'),
+  username: z.string().min(3, 'Username minimal 3 karakter.'),
+  email: z.string().email('Masukkan alamat email yang valid.'),
+  password: z.string().min(6, 'Password minimal 6 karakter.'),
 });
 
 type RegisterFormValues = z.infer<typeof formSchema>;
@@ -42,12 +42,12 @@ export function RegisterForm() {
       const result = await register(data.username, data.email, data.password);
 
       if (result.success) {
-        toast({ title: 'Registration Successful', description: 'Please log in with your new account.' });
+        toast({ title: 'Registrasi Berhasil', description: 'Silakan masuk dengan akun baru Anda.' });
         router.push('/login');
       } else {
         toast({
           variant: 'destructive',
-          title: 'Registration Failed',
+          title: 'Registrasi Gagal',
           description: result.message,
         });
         setIsLoading(false);
@@ -55,8 +55,8 @@ export function RegisterForm() {
     } catch (error) {
       toast({
         variant: 'destructive',
-        title: 'Registration Failed',
-        description: 'Could not connect to the authentication service.',
+        title: 'Registrasi Gagal',
+        description: 'Tidak dapat terhubung ke layanan autentikasi.',
       });
       setIsLoading(false);
     }
@@ -72,7 +72,7 @@ export function RegisterForm() {
             <FormItem>
               <FormLabel>Username</FormLabel>
               <FormControl>
-                <Input placeholder="your_username" {...field} disabled={isLoading} />
+                <Input placeholder="username_anda" {...field} disabled={isLoading} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -85,7 +85,7 @@ export function RegisterForm() {
             <FormItem>
               <FormLabel>Email</FormLabel>
               <FormControl>
-                <Input type="email" placeholder="name@example.com" {...field} disabled={isLoading} />
+                <Input type="email" placeholder="nama@contoh.com" {...field} disabled={isLoading} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -105,7 +105,7 @@ export function RegisterForm() {
           )}
         />
         <Button type="submit" className="w-full" disabled={isLoading}>
-          {isLoading ? <Loader2 className="animate-spin" /> : 'Create Account'}
+          {isLoading ? <Loader2 className="animate-spin" /> : 'Buat Akun'}
           {!isLoading && <UserPlus className="ml-2 h-4 w-4" />}
         </Button>
       </form>

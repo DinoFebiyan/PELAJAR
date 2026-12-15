@@ -124,14 +124,14 @@ export function ReportForm() {
               source: result.metadata?.source,
             });
             toast({
-              title: "Location Found",
-              description: `Location set: ${result.streetName}`,
+              title: "Lokasi Ditemukan",
+              description: `Lokasi disetel: ${result.streetName}`,
             });
           } catch (error) {
             console.warn("Failed to get street name preview:", error);
             toast({
-              title: "Location Found",
-              description: "Your current location has been set.",
+              title: "Lokasi Ditemukan",
+              description: "Lokasi saat ini telah disetel.",
             });
           } finally {
             setIsGeocodingLocation(false);
@@ -141,7 +141,7 @@ export function ReportForm() {
           toast({
             variant: "destructive",
             title: "Geolocation Error",
-            description: "Unable to retrieve your location.",
+            description: "Tidak dapat mengambil lokasi Anda.",
           });
           setIsLocating(false);
         }
@@ -150,7 +150,7 @@ export function ReportForm() {
       toast({
         variant: "destructive",
         title: "Geolocation Error",
-        description: "Geolocation is not supported by your browser.",
+        description: "Lokasi tidak didukung oleh browser Anda.",
       });
       setIsLocating(false);
     }
@@ -169,8 +169,8 @@ export function ReportForm() {
     if (!capturedImage || !coords) {
       toast({
         variant: "destructive",
-        title: "Missing Information",
-        description: "Please capture an image and ensure location is set.",
+        title: "Informasi Tidak Lengkap",
+        description: "Silakan ambil gambar dan pastikan lokasi sudah disetel.",
       });
       return;
     }
@@ -272,16 +272,16 @@ export function ReportForm() {
         );
       }
       toast({
-        title: "Report Submitted",
-        description: "Thank you for your contribution.",
+        title: "Laporan Dikirim",
+        description: "Terima kasih atas kontribusi Anda.",
       });
       router.push("/dashboard");
     } catch (error) {
       console.error(error);
       toast({
         variant: "destructive",
-        title: "Submission Failed",
-        description: "Could not submit your report. " + error,
+        title: "Pengiriman Gagal",
+        description: "Tidak dapat mengirim laporan Anda. " + error,
       });
       setIsLoading(false);
     }
@@ -290,7 +290,7 @@ export function ReportForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <div>
-        <Label>Photo of Damage (Laporan oleh: {user?.role})</Label>
+        <Label>Foto Kerusakan (Laporan oleh: {user?.role})</Label>
         <div className="mt-2 w-full aspect-video rounded-lg border-2 border-dashed border-border flex items-center justify-center bg-muted/50 overflow-hidden relative">
           <video
             ref={videoRef}
@@ -312,17 +312,16 @@ export function ReportForm() {
           {!isCameraOn && !capturedImage && (
             <div className="text-center text-muted-foreground p-4">
               <Camera className="mx-auto h-12 w-12" />
-              <p className="mt-2">Start camera to take a photo</p>
+              <p className="mt-2">Mulai kamera untuk mengambil foto</p>
             </div>
           )}
         </div>
 
         {hasCameraPermission === false && (
           <Alert variant="destructive" className="mt-2">
-            <AlertTitle>Camera Access Denied</AlertTitle>
+            <AlertTitle>Akses Kamera Ditolak</AlertTitle>
             <AlertDescription>
-              Please allow camera access in your browser settings to use this
-              feature.
+              Silakan izinkan akses kamera di pengaturan browser Anda untuk menggunakan fitur ini.
             </AlertDescription>
           </Alert>
         )}
@@ -331,17 +330,17 @@ export function ReportForm() {
           {!isCameraOn ? (
             <Button type="button" onClick={startCamera}>
               <Camera className="mr-2 h-4 w-4" />
-              {capturedImage ? "Retake Photo" : "Start Camera"}
+              {capturedImage ? "Retake Photo" : "Mulai Kamera"}
             </Button>
           ) : (
             <>
               <Button type="button" onClick={captureImage} variant="default">
                 <Check className="mr-2 h-4 w-4" />
-                Capture
+                Ambil Foto
               </Button>
               <Button type="button" onClick={stopCamera} variant="outline">
                 <X className="mr-2 h-4 w-4" />
-                Close Camera
+                Tutup Kamera
               </Button>
             </>
           )}
@@ -349,10 +348,10 @@ export function ReportForm() {
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="description">Description (Optional)</Label>
+        <Label htmlFor="description">Deskripsi (Opsional)</Label>
         <Textarea
           id="description"
-          placeholder="e.g. Large pothole near the intersection"
+          placeholder="Tambahkan deskripsi singkat tentang kerusakan jalan..."
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           disabled={isLoading}
@@ -361,11 +360,11 @@ export function ReportForm() {
 
       <div className="space-y-2">
         <Label className="flex items-center gap-2">
-          Location
+          Lokasi
           {isLocating && <Loader2 className="h-4 w-4 animate-spin" />}
           {isGeocodingLocation && (
             <Badge variant="secondary" className="text-xs">
-              Getting street name...
+              Mendapatkan nama jalan...
             </Badge>
           )}
         </Label>
@@ -387,7 +386,7 @@ export function ReportForm() {
                   <div className="font-medium">{locationInfo.streetName}</div>
                   {locationInfo.confidence && (
                     <div className="text-xs text-muted-foreground">
-                      Confidence: {(locationInfo.confidence * 100).toFixed(0)}%
+                      Kepercayaan: {(locationInfo.confidence * 100).toFixed(0)}%
                       {locationInfo.source &&
                         ` • Source: ${locationInfo.source}`}
                     </div>
@@ -427,10 +426,10 @@ export function ReportForm() {
           disabled={isLocating || isGeocodingLocation}
         >
           {isLocating
-            ? "Getting location..."
+            ? "Mendapatkan lokasi..."
             : isGeocodingLocation
-            ? "Processing..."
-            : "Refresh location"}
+            ? "Memproses..."
+            : "Perbarui lokasi"}
         </Button>
       </div>
 
@@ -444,7 +443,7 @@ export function ReportForm() {
         ) : (
           <Send className="mr-2 h-4 w-4" />
         )}
-        {isLoading ? "Submitting..." : "Submit Report"}
+        {isLoading ? "Mengirim..." : "Kirim Laporan"}
       </Button>
     </form>
   );

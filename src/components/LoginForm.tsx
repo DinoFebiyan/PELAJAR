@@ -35,21 +35,21 @@ export function LoginForm() {
     try {
       const success = await login(username, password);
       if (success) {
-        toast({ title: 'Login Successful', description: 'Redirecting to dashboard...' });
+        toast({ title: 'Login Berhasil', description: 'Mengalihkan ke dasbor...' });
         router.push('/dashboard');
       } else {
         toast({
           variant: 'destructive',
-          title: 'Login Failed',
-          description: 'Invalid username or password.',
+          title: 'Login Gagal',
+          description: 'Username atau password salah.',
         });
         setIsLoading(false);
       }
     } catch (error) {
       toast({
         variant: 'destructive',
-        title: 'Login Failed',
-        description: 'Could not connect to the authentication service.',
+        title: 'Login Gagal',
+        description: 'Tidak dapat terhubung ke layanan autentikasi.',
       });
       setIsLoading(false);
     }
@@ -62,7 +62,7 @@ export function LoginForm() {
         <Input
           id="username"
           type="text"
-          placeholder="your_username"
+          placeholder="username_anda"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
           required
@@ -82,7 +82,7 @@ export function LoginForm() {
         />
       </div>
       <Button type="submit" className="w-full" disabled={isLoading}>
-        {isLoading ? <Loader2 className="animate-spin" /> : 'Log In'}
+        {isLoading ? <Loader2 className="animate-spin" /> : 'Masuk'}
         {!isLoading && <LogIn className="ml-2 h-4 w-4" />}
       </Button>
     </form>

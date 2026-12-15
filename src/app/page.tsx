@@ -18,13 +18,13 @@ export default function HomePage() {
             <div className="flex space-x-4">
               <Link 
                 href="/login" 
-                className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
               >
                 Masuk
               </Link>
               <Link 
                 href="/register" 
-                className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 border border-transparent rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                className="px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
               >
                 Daftar
               </Link>
@@ -47,13 +47,13 @@ export default function HomePage() {
           <div className="mt-10 flex justify-center items-center w-full mx-auto">
             <Link 
               href="/login" 
-              className="px-6 py-3 text-base font-medium text-white bg-indigo-600 border border-transparent rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+              className="px-6 py-3 text-base font-medium text-white bg-blue-600 border border-transparent rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
             >
               Lapor Sekarang
             </Link>
             <span className="mx-4 text-gray-500">atau</span>
             <button 
-              className="px-6 py-3 text-base font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+              className="px-6 py-3 text-base font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
               onClick={() => {
                 // Scroll to features section
                 document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' });
@@ -113,7 +113,7 @@ export default function HomePage() {
                 <div className="flow-root bg-gray-50 rounded-lg px-6 pb-8">
                   <div className="-mt-6">
                     <div>
-                      <span className="inline-flex items-center justify-center p-3 bg-indigo-500 rounded-md shadow-lg">
+                      <span className="inline-flex items-center justify-center p-3 bg-blue-500 rounded-md shadow-lg">
                         <svg className="h-6 w-6 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                         </svg>
@@ -131,7 +131,7 @@ export default function HomePage() {
                 <div className="flow-root bg-gray-50 rounded-lg px-6 pb-8">
                   <div className="-mt-6">
                     <div>
-                      <span className="inline-flex items-center justify-center p-3 bg-indigo-500 rounded-md shadow-lg">
+                      <span className="inline-flex items-center justify-center p-3 bg-blue-500 rounded-md shadow-lg">
                         <svg className="h-6 w-6 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -150,7 +150,7 @@ export default function HomePage() {
                 <div className="flow-root bg-gray-50 rounded-lg px-6 pb-8">
                   <div className="-mt-6">
                     <div>
-                      <span className="inline-flex items-center justify-center p-3 bg-indigo-500 rounded-md shadow-lg">
+                      <span className="inline-flex items-center justify-center p-3 bg-blue-500 rounded-md shadow-lg">
                         <svg className="h-6 w-6 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                         </svg>
@@ -181,23 +181,23 @@ export default function HomePage() {
             <div>
               <h3 className="text-sm font-semibold text-gray-300 tracking-wider uppercase">Solusi</h3>
               <ul className="mt-4 space-y-4">
-                <li><a href="#" className="text-base text-gray-300 hover:text-white">Pelaporan</a></li>
-                <li><a href="#" className="text-base text-gray-300 hover:text-white">Pemetaan</a></li>
-                <li><a href="#" className="text-base text-gray-300 hover:text-white">Analisis</a></li>
+                <li><a href="/login" className="text-base text-gray-300 hover:text-white">Pelaporan</a></li>
+                <li><a href="/login" className="text-base text-gray-300 hover:text-white">Pemetaan</a></li>
+                <li><a href="/login" className="text-base text-gray-300 hover:text-white">Analisis</a></li>
               </ul>
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-gray-300 tracking-wider uppercase">Perusahaan</h3>
+              <h3 className="text-sm font-semibold text-gray-300 tracking-wider uppercase">Kontak</h3>
               <ul className="mt-4 space-y-4">
-                <li><a href="#" className="text-base text-gray-300 hover:text-white">Tentang Kami</a></li>
-                <li><a href="#" className="text-base text-gray-300 hover:text-white">Karir</a></li>
-                <li><a href="#" className="text-base text-gray-300 hover:text-white">Kontak</a></li>
+                <li><a href="https://wa.me/6285604817592" className="text-base text-gray-300 hover:text-white" target="_blank" rel="noopener noreferrer">
+                  WhatsApp
+                </a></li>
               </ul>
             </div>
           </div>
           <div className="mt-12 border-t border-gray-700 pt-8">
             <p className="text-base text-gray-300 text-center">
-              &copy; 2023 PELAJAR. Hak Cipta Dilindungi.
+              &copy; 2023 PELAJAR.
             </p>
           </div>
         </div>

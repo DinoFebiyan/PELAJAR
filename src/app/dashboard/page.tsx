@@ -5,7 +5,6 @@ import { useState, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
-  Bell,
   ChevronDown,
   MapPin,
   User,
@@ -14,8 +13,10 @@ import {
   UserPlus,
   Search,
   SlidersHorizontal,
-  Settings
+  Settings,
+  UserCog
 } from 'lucide-react';
+import Image from 'next/image';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -36,6 +37,12 @@ import {
   SheetFooter,
   SheetClose
 } from '@/components/ui/sheet';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { useAppContext } from '@/contexts/AppContext';
 import { ReportArea } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -52,12 +59,41 @@ const Map = dynamic(() => import('@/components/Map'), {
 });
 
 export default function DashboardPage() {
-  const { user, logout, reportAreas } = useAppContext();
+  const { user, logout, reportAreas, updateAccount } = useAppContext();
   const { toast } = useToast();
   
   const [selectedArea, setSelectedArea] = useState<ReportArea | null>(null);
   const [isRecommendationDialogOpen, setRecommendationDialogOpen] = useState(false);
+  const [isAccountSettingsOpen, setAccountSettingsOpen] = useState(false);
   const [mapCenter, setMapCenter] = useState<[number, number] | null>(null);
+
+  // States for account settings form
+  const [newUsername, setNewUsername] = useState(user?.username || '');
+  const [newEmail, setNewEmail] = useState(user?.email || '');
+  const [newPassword, setNewPassword] = useState('');
+  const [isUpdatingAccount, setIsUpdatingAccount] = useState(false);
+
+  const handleUpdateAccount = async () => {
+    if (!newUsername.trim() || !newEmail.trim()) {
+      toast({ variant: 'destructive', title: 'Error', description: 'Username dan Email tidak boleh kosong.' });
+      return;
+    }
+    setIsUpdatingAccount(true);
+    try {
+      const res = await updateAccount(newUsername, newEmail, newPassword);
+      if (res.success) {
+        toast({ title: 'Berhasil', description: res.message });
+        setAccountSettingsOpen(false);
+        setNewPassword('');
+      } else {
+        toast({ variant: 'destructive', title: 'Gagal', description: res.message });
+      }
+    } catch (err) {
+      toast({ variant: 'destructive', title: 'Gagal', description: 'Terjadi kesalahan saat memperbarui akun.' });
+    } finally {
+      setIsUpdatingAccount(false);
+    }
+  };
 
   // States for filters
   const [isFilterVisible, setIsFilterVisible] = useState(false);
@@ -127,12 +163,63 @@ export default function DashboardPage() {
         isOpen={isRecommendationDialogOpen}
         onOpenChange={setRecommendationDialogOpen}
       />
+
+      {/* Account Settings Dialog */}
+      <Dialog open={isAccountSettingsOpen} onOpenChange={setAccountSettingsOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Pengaturan Akun</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label htmlFor="settings-username">Username</Label>
+              <Input
+                id="settings-username"
+                value={newUsername}
+                onChange={(e) => setNewUsername(e.target.value)}
+                disabled={isUpdatingAccount}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="settings-email">Email</Label>
+              <Input
+                id="settings-email"
+                type="email"
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+                disabled={isUpdatingAccount}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="settings-password">Password Baru (Opsional)</Label>
+              <Input
+                id="settings-password"
+                type="password"
+                placeholder="Kosongkan jika tidak ingin mengubah password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                disabled={isUpdatingAccount}
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" onClick={() => setAccountSettingsOpen(false)} disabled={isUpdatingAccount}>
+              Batal
+            </Button>
+            <Button onClick={handleUpdateAccount} disabled={isUpdatingAccount}>
+              Simpan Perubahan
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       
       {/* Top Header for Desktop */}
       <header className="relative z-10 hidden h-16 shrink-0 items-center justify-between border-b bg-background px-4 sm:flex sm:px-6">
         <div className="flex items-center gap-2 sm:gap-4">
           <div className="flex items-center gap-2">
-            <MapPin className="h-7 w-7 text-primary" />
+            <div className="bg-card rounded-full p-1 border shadow-sm">
+              <Image src="/logoPelajar.png" alt="Logo PELAJAR" width={28} height={28} className="h-7 w-7 object-contain" />
+            </div>
             <h1 className="text-xl font-bold tracking-tight">PELAJAR</h1>
           </div>
           <div className="flex items-center gap-2">
@@ -155,25 +242,25 @@ export default function DashboardPage() {
           </div>
         </div>
         <div className="flex items-center gap-2 sm:gap-4">
-          <Button variant="ghost" size="icon">
-            <Bell className="h-5 w-5" />
-            <span className="sr-only">Notifications</span>
-          </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="flex items-center gap-2">
                 <Avatar className="h-8 w-8">
-                  <AvatarImage src={`https://i.pravatar.cc/150?u=${user.username}`} />
-                  <AvatarFallback>{user.username.charAt(0).toUpperCase()}</AvatarFallback>
+                  <AvatarFallback>
+                    <User className="h-4 w-4 text-muted-foreground" />
+                  </AvatarFallback>
                 </Avatar>
                 <span className="hidden sm:inline">{user.username} ({user.role})</span>
                 <ChevronDown className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel>My Account</DropdownMenuLabel>
+              <DropdownMenuLabel>Akun Saya</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem>Profile</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setAccountSettingsOpen(true)}>
+                <UserCog className="mr-2 h-4 w-4" />
+                <span>Pengaturan Akun</span>
+              </DropdownMenuItem>
               {user.role === 'admin' && (
                 <>
                  <Link href="/dashboard/tambah-surveyor" passHref>
@@ -190,9 +277,8 @@ export default function DashboardPage() {
                  </Link>
                 </>
               )}
-              <DropdownMenuItem>Settings</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={logout}>Log out</DropdownMenuItem>
+              <DropdownMenuItem onClick={logout}>Keluar</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -289,7 +375,7 @@ export default function DashboardPage() {
                   <Search className="absolute left-2.5 top-9 h-4 w-4 text-muted-foreground" />
                   <Input 
                     id="search-area-mobile"
-                    placeholder="e.g. Jl. Gajah Mada"
+                    placeholder="Jl. Gajah Mada.."
                     className="pl-8 mt-1"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -356,25 +442,23 @@ export default function DashboardPage() {
 
          {/* Right Actions */}
         <div className="flex flex-col items-center space-y-1">
-          <Button variant="ghost" size="icon">
-            <Bell className="h-5 w-5" />
-          </Button>
-           <span className="text-xs">Notif</span>
-        </div>
-        <div className="flex flex-col items-center space-y-1">
            <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon">
                   <Avatar className="h-7 w-7">
-                    <AvatarImage src={`https://i.pravatar.cc/150?u=${user.username}`} />
-                    <AvatarFallback>{user.username.charAt(0).toUpperCase()}</AvatarFallback>
+                    <AvatarFallback>
+                      <User className="h-3.5 w-3.5 text-muted-foreground" />
+                    </AvatarFallback>
                   </Avatar>
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56 mb-2">
               <DropdownMenuLabel>Akun Saya</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem>Profile</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setAccountSettingsOpen(true)}>
+                <UserCog className="mr-2 h-4 w-4" />
+                <span>Pengaturan Akun</span>
+              </DropdownMenuItem>
               {user.role === 'admin' && (
                 <>
                  <Link href="/dashboard/tambah-surveyor" passHref>
@@ -391,9 +475,8 @@ export default function DashboardPage() {
                  </Link>
                 </>
               )}
-              <DropdownMenuItem>Settings</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={logout}>Log out</DropdownMenuItem>
+              <DropdownMenuItem onClick={logout}>Keluar</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
            <span className="text-xs">Akun</span>

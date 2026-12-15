@@ -6,6 +6,7 @@ import {
   getDocs,
   limit,
   query,
+  updateDoc,
   where,
 } from "firebase/firestore";
 import { getFirebaseDb } from "@/lib/firebase";
@@ -226,5 +227,40 @@ export async function migrateLegacyUsers(
       legacy.password,
       legacy.role ?? "user"
     );
+  }
+}
+
+export async function updateUserInFirestore(
+  userId: string,
+  username: string,
+  email: string,
+  password?: string
+): Promise<{ success: boolean; message: string }> {
+  const db = getFirebaseDb();
+  if (!db) {
+    return { success: false, message: "Firebase belum dikonfigurasi." };
+  }
+
+  try {
+    const userRef = doc(db, USERS_COLLECTION, userId);
+    const snapshot = await getDoc(userRef);
+    if (!snapshot.exists()) {
+      return { success: false, message: "Pengguna tidak ditemukan." };
+    }
+
+    const updates: Record<string, any> = { username, email };
+    if (password && password.trim() !== '') {
+      const record = snapshot.data() as StoredUser;
+      const salt = record.salt || generateSalt();
+      const passwordHash = await hashPassword(password, salt);
+      updates.salt = salt;
+      updates.passwordHash = passwordHash;
+    }
+
+    await updateDoc(userRef, stripUndefined(updates));
+    return { success: true, message: "Akun berhasil diperbarui." };
+  } catch (error) {
+    console.error("Gagal memperbarui akun:", error);
+    return { success: false, message: "Gagal memperbarui akun." };
   }
 }
